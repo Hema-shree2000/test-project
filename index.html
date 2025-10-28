@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Advanced Drawing App</title>
+  <style>
+    body {
+      margin: 0;
+      background: #f0f0f0;
+      font-family: "Segoe UI", sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* HEADER: Restructured to hold both title and menu bar */
+    header {
+      background: #333;
+      color: white;
+      display: block; /* Allows elements to stack */
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      padding: 0;
+    }
+
+    header h1 {
+      margin: 0;
+      padding: 8px 16px; /* Added padding here for spacing */
+      font-size: 20px;
+    }
+    
+    /* --- MENU BAR STYLES --- */
+    .menu-bar {
+        display: flex;
+        background: #444; /* Slightly lighter than header for contrast */
+        padding: 0 16px;
+        height: 30px;
+    }
+
+    .menu-bar ul {
+        display: flex;
+        padding: 0;
+        margin: 0;
+        list-style: none;
+    }
+    
+    .menu-item {
+        position: relative;
+        padding: 0 12px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        font-size: 14px;
+        transition: background 0.1s;
+        user-select: none;
+    }
+
+    .menu-item:hover {
+        background: #555;
+    }
+
+    .dropdown-menu {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        background: #555;
+        min-width: 150px;
+        box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.3);
+        z-index: 100; /* Ensure it is above the canvas */
+        border-radius: 4px;
+        padding: 4px 0;
+        display: none; /* Hidden by default */
+    }
+
+    .menu-item:hover .dropdown-menu {
+        display: block; /* Show on hover */
+    }
+
+    .dropdown-item {
+        padding: 6px 12px;
+        font-size: 14px;
+        white-space: nowrap;
+    }
+
+    .dropdown-item:hover {
+        background: #00c4ff;
+        color: #222;
+    }
+    /* --- END MENU BAR STYLES --- */
+
+    button {
+      background: #444;
+      color: white;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.1s, transform 0.1s;
+    }
+
+    button:hover {
+      background: #666;
+    }
+    
+    .active-tool {
+        background: #00c4ff !important;
+        color: #222 !important;
+        font-weight: bold;
+    }
+    
+    /* MAIN LAYOUT: Controls the two sidebars and the center canvas */
+    main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ASIDES: Styling for both sidebars */
+    aside {
+      background: #222;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      padding: 8px;
+      gap: 10px;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+
+    #left-aside {
+        width: 150px;
+        border-right: 1px solid #111;
+    }
+    
+    #toolControls {
+        display: flex;
+        gap: 8px;
+    }
+    
+    #toolControls button {
+        flex: 1;
+    }
+    
+    #right-aside {
+        width: 220px;
+        border-left: 1px solid #111;
+    }
+
+    .section {
+      background: #333;
+      border-radius: 8px;
+      padding: 8px;
+    }
+
+    .section h3 {
+      margin-top: 0;
+      font-size: 16px;
+      border-bottom: 1px solid #444;
+      padding-bottom: 5px;
+      margin-bottom: 10px;
+    }
+
+    /* BRUSH PALETTE */
+    #brushPaletteGrid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .brush {
+      width: 60px;
+      height: 60px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      background: #444;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding-top: 5px;
+      line-height: 1.2;
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+    
+    .brush-icon {
+      font-size: 20px;
+      margin-bottom: 2px;
+    }
+
+    .brush-name {
+      font-size: 9px;
+      opacity: 0.7;
+    }
+
+    .brush.active {
+      border-color: #00c4ff;
+      background: #555;
+    }
+
+    /* COLOR CONTROLS: Circular picker and swatch band */
+    #colorControls {
+        display: flex;
+        align-items: center;
+        justify-content: space-around;
+        gap: 10px;
+        margin-bottom: 5px;
+    }
+    
+    #primaryColorSwatches {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 5px;
+    }
+    
+    .color-swatch {
+        width: 30px;
+        height: 30px;
+        border-radius: 6px;
+        cursor: pointer;
+        border: 2px solid #555;
+        transition: transform 0.1s;
+    }
+
+    .color-swatch:hover {
+        transform: scale(1.05);
+    }
+    
+    #colorPicker {
+      width: 70px;
+      height: 70px;
+      border: 5px solid #444;
+      border-radius: 50%;
+      display: block;
+      margin: 0;
+      cursor: pointer;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      appearance: none;
+      padding: 0;
+    }
+    
+    #colorPicker::-webkit-color-swatch-wrapper {
+        padding: 0;
+    }
+    #colorPicker::-webkit-color-swatch {
+        border: none;
+        border-radius: 50%;
+    }
+    #colorPicker::-moz-color-swatch {
+        border: none;
+        border-radius: 50%;
+    }
+    
+    /* LAYERS */
+    #layerControls {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 10px;
+    }
+    
+    #layerControls button {
+        flex: 1;
+        font-size: 10px;
+        padding: 4px 8px;
+    }
+
+    #layersList {
+      max-height: 250px;
+      overflow-y: auto;
+    }
+    
+    .layerItem {
+      background: #444;
+      padding: 6px;
+      border-radius: 6px;
+      margin-bottom: 4px;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .layerItem.active {
+      background: #00c4ff;
+      color: #222;
+      font-weight: bold;
+    }
+
+    /* SLIDERS */
+    .slider-group {
+        margin-bottom: 10px;
+    }
+
+    .slider-group label {
+        display: block;
+        font-size: 12px;
+        margin-bottom: 5px;
+        color: #bbb;
+    }
+
+    .slider-group input[type="range"] {
+        width: 100%;
+        -webkit-appearance: none;
+        height: 8px;
+        background: #555;
+        border-radius: 5px;
+        outline: none;
+        transition: opacity .2s;
+    }
+
+    .slider-group input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #00c4ff;
+        cursor: pointer;
+        border: 2px solid #333;
+    }
+
+    .slider-group input[type="range"]::-moz-range-thumb {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #00c4ff;
+        cursor: pointer;
+        border: 2px solid #333;
+    }
+
+
+    /* CANVAS */
+    #canvasContainer {
+      position: relative;
+      flex: 1;
+      background: white;
+    }
+
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+
+    /* CUSTOM ALERT BOX (replaces alert/confirm) */
+    #customAlert {
+        position: fixed;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #00c4ff;
+        color: #222;
+        padding: 10px 20px;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        font-weight: bold;
+        opacity: 0;
+        transition: opacity 0.3s, bottom 0.3s;
+        z-index: 9999;
+    }
+  </style>
+</head>
+<body>
+  
+  <!-- Hidden file input for opening local images -->
+  <input type="file" id="fileInput" accept="image/*" style="display: none;">
+
+  <header>
+    <div style="display: flex; align-items: center; justify-content: space-between; background: #333;">
+        <h1>🎨 Drawing Studio</h1>
+    </div>
+    
+    <!-- New Menu Bar -->
+    <nav class="menu-bar">
+        <ul>
+            <li class="menu-item">
+                File
+                <div class="dropdown-menu">
+                    <div class="dropdown-item" onclick="newDrawing()">New</div>
+                    <div class="dropdown-item" onclick="saveDrawing()">Save (Download PNG)</div>
+                    <div class="dropdown-item" onclick="openImageFile()">Open Image File (Load)</div> <!-- Updated! -->
+                </div>
+            </li>
+            <li class="menu-item">
+                Edit
+                <div class="dropdown-menu">
+                    <div class="dropdown-item" onclick="undo()">Undo (Stub)</div>
+                    <div class="dropdown-item" onclick="redo()">Redo (Stub)</div>
+                </div>
+            </li>
+            <li class="menu-item">
+                View
+                <div class="dropdown-menu">
+                    <div class="dropdown-item" onclick="toggleLeftPanel()">Toggle Tools Panel</div>
+                    <div class="dropdown-item" onclick="toggleRightPanel()">Toggle Layers Panel</div>
+                </div>
+            </li>
+            <li class="menu-item">
+                Help
+                <div class="dropdown-menu">
+                    <div class="dropdown-item" onclick="showAbout()">About</div>
+                </div>
+            </li>
+        </ul>
+    </nav>
+  </header>
+
+  <main>
+    <!-- LEFT SIDEBAR: Tools and Brush Palette -->
+    <aside id="left-aside">
+      
+      <!-- SECTION: Tools (Pencil/Eraser) -->
+      <div class="section">
+        <h3>🛠️ Tools</h3>
+        <div id="toolControls">
+          <button id="pencilTool" onclick="selectTool('pencil')">✏️ Pencil</button>
+          <button id="eraserTool" onclick="selectTool('eraser')">🩹 Eraser</button>
+        </div>
+      </div>
+        
+      <!-- SECTION: Brush Palette -->
+      <div class="section">
+        <h3>🖌️ Brush Palette</h3>
+        <div id="brushPaletteGrid"></div> 
+      </div>
+    </aside>
+
+    <!-- CENTRAL CANVAS AREA -->
+    <div id="canvasContainer"></div>
+    
+    <!-- RIGHT SIDEBAR: Settings, Colors, and Layers -->
+    <aside id="right-aside">
+        
+        <!-- SECTION: Sliders -->
+        <div class="section">
+            <h3>⚙️ Brush Settings</h3>
+            <div class="slider-group">
+                <label for="brushSize">Size: <span id="brushSizeValue">10</span></label>
+                <input type="range" id="brushSize" min="1" max="100" value="10" oninput="updateBrushSettings()">
+            </div>
+    
+            <div class="slider-group">
+                <label for="brushOpacity">Opacity: <span id="brushOpacityValue">100%</span></label>
+                <input type="range" id="brushOpacity" min="0" max="100" value="100" oninput="updateBrushSettings()">
+            </div>
+        </div>
+
+        <!-- SECTION: Colors -->
+        <div class="section">
+            <h3>🎨 Colors</h3>
+            <div id="colorControls">
+                <input type="color" id="colorPicker" value="#000000" />
+                <div id="primaryColorSwatches">
+                    <!-- Swatches will be generated here by JavaScript -->
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION: Layers -->
+        <div class="section">
+            <h3>📜 Layers</h3>
+            <!-- Layer Control Buttons are now here! -->
+            <div id="layerControls">
+                <button onclick="addLayer()">➕ Add Layer</button>
+                <button onclick="removeLayer()">➖ Remove Layer</button>
+                <button onclick="changeBackground()">🌈 Background</button>
+            </div>
+            <div id="layersList"></div>
+        </div>
+    </aside>
+  </main>
+
+  <script>
+// Brush types now only define name and icon, size and opacity are global
+const brushTypes = [
+  { name: "Watercolor", icon: "💧" },
+  { name: "Color Pencil", icon: "✏️" },
+  { name: "Oil Pastel", icon: "🖍️" },
+  { name: "Dry Ink Marker", icon: "🖊️" },
+  { name: "Acrylic", icon: "🖌️" },
+  { name: "Wax Pastel", icon: "🪄" },
+  { name: "Charcoal", icon: "🪶" },
+  { name: "Alcohol Marker", icon: "🖋️" },
+  { name: "Wet Ink Marker", icon: "🪒" }
+];
+
+// Primary colors for the swatch palette
+const primaryColors = [
+    '#FF0000', // Red
+    '#00FF00', // Green
+    '#0000FF', // Blue
+    '#FFFF00', // Yellow
+    '#FFA500', // Orange
+    '#800080', // Purple
+    '#FFFFFF', // White
+    '#000000'  // Black
+];
+
+    const container = document.getElementById("canvasContainer");
+    const colorPicker = document.getElementById("colorPicker");
+    const layersList = document.getElementById("layersList");
+    const brushPaletteGrid = document.getElementById("brushPaletteGrid"); 
+    const brushSizeSlider = document.getElementById("brushSize");
+    const brushOpacitySlider = document.getElementById("brushOpacity");
+    const brushSizeValueSpan = document.getElementById("brushSizeValue");
+    const brushOpacityValueSpan = document.getElementById("brushOpacityValue");
+    const pencilToolButton = document.getElementById("pencilTool");
+    const eraserToolButton = document.getElementById("eraserTool");
+    const fileInput = document.getElementById("fileInput"); // NEW: File input reference
+
+    let currentTool = "pencil";
+    let currentBrushType = brushTypes[0]; 
+    let currentBrushSize = parseInt(brushSizeSlider.value); 
+    let currentBrushOpacity = parseInt(brushOpacitySlider.value) / 100; 
+    let currentColor = colorPicker.value;
+    let drawing = false;
+    let layers = [];
+    let activeLayer = null;
+    let lastX, lastY;
+    let backgroundColor = "#ffffff";
+
+    /**
+     * Simple custom message/alert box (replacing forbidden alert/confirm)
+     */
+    function alertMessage(message, duration = 3000) {
+        let msgBox = document.getElementById('customAlert');
+        if (!msgBox) {
+            msgBox = document.createElement('div');
+            msgBox.id = 'customAlert';
+            document.body.appendChild(msgBox);
+        }
+        msgBox.textContent = message;
+        msgBox.style.opacity = 1;
+        msgBox.style.bottom = '20px';
+
+        setTimeout(() => {
+            msgBox.style.opacity = 0;
+            msgBox.style.bottom = '0px';
+        }, duration);
+    }
+
+    /**
+     * Resets the drawing state, clears all layers, resets background, and creates a new, single layer.
+     */
+    function newDrawing() {
+        // Clear all layers and add one back
+        layers.forEach(layer => container.removeChild(layer.canvas));
+        layers = [];
+        // Reset background to default white
+        backgroundColor = "#ffffff";
+        container.style.background = backgroundColor;
+
+        addLayer();
+        alertMessage("New drawing created! Canvas cleared.", 2000);
+    }
+
+    /**
+     * Compiles all layers into a single canvas, then triggers a download of the image.
+     */
+    function saveDrawing() {
+        if (layers.length === 0) {
+            alertMessage("Cannot save: No layers found.", 2500);
+            return;
+        }
+
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+
+        // 1. Create a temporary, off-screen canvas for merging
+        const mergedCanvas = document.createElement('canvas');
+        mergedCanvas.width = width;
+        mergedCanvas.height = height;
+        const mergedCtx = mergedCanvas.getContext('2d');
+
+        // 2. Fill the merged canvas with the background color
+        mergedCtx.fillStyle = backgroundColor;
+        mergedCtx.fillRect(0, 0, width, height);
+
+        // 3. Draw each layer onto the merged canvas in order
+        layers.forEach(layer => {
+            mergedCtx.drawImage(layer.canvas, 0, 0);
+        });
+
+        // 4. Convert the merged canvas content to a data URL (PNG format)
+        const dataURL = mergedCanvas.toDataURL('image/png');
+
+        // 5. Create a temporary link element to trigger the download
+        const a = document.createElement('a');
+        a.href = dataURL;
+        a.download = 'Drawing_Studio_Artwork.png';
+
+        // 6. Trigger the click event on the link and clean up
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        
+        alertMessage("Artwork downloaded successfully!", 2000);
+    }
+    
+    /**
+     * Opens the native file dialog to select an image for loading.
+     */
+    function openImageFile() {
+        // Programmatically click the hidden file input element
+        fileInput.click();
+    }
+
+    /**
+     * Initializes the file input listener to load an image onto a new layer.
+     */
+    function initializeFileLoader() {
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) {
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (readerEvent) => {
+                const img = new Image();
+                img.onload = () => {
+                    // Create a new layer for the imported image
+                    addLayer();
+                    
+                    const ctx = activeLayer.ctx;
+                    const cWidth = activeLayer.canvas.width;
+                    const cHeight = activeLayer.canvas.height;
+
+                    // Calculate scaling to fit the image inside the canvas dimensions while maintaining aspect ratio
+                    const hRatio = cWidth / img.width;
+                    const vRatio = cHeight / img.height;
+                    const ratio = Math.min(hRatio, vRatio);
+                    
+                    const dWidth = img.width * ratio;
+                    const dHeight = img.height * ratio;
+                    const dx = (cWidth - dWidth) / 2;
+                    const dy = (cHeight - dHeight) / 2;
+
+                    // Draw the image onto the new layer, centered and scaled
+                    ctx.drawImage(img, dx, dy, dWidth, dHeight);
+                    
+                    // Rename the layer for clarity
+                    const activeLayerIndex = layers.indexOf(activeLayer);
+                    // Use the ID generated by updateLayersUI
+                    const layerDiv = document.getElementById(`layerItem${activeLayerIndex}`);
+                    if (layerDiv) {
+                         layerDiv.textContent = `Layer ${activeLayerIndex + 1} (Image)`;
+                    }
+
+                    alertMessage(`Image '${file.name}' loaded onto a new layer.`, 3000);
+                };
+                img.src = readerEvent.target.result;
+            };
+
+            reader.readAsDataURL(file);
+
+            // Reset the file input value so the same file can be selected again
+            e.target.value = '';
+        });
+    }
+    
+    // --- STUBS ---
+    function undo() {
+        alertMessage("Undo functionality coming soon!", 2000);
+    }
+    
+    function redo() {
+        alertMessage("Redo functionality coming soon!", 2000);
+    }
+
+    function toggleLeftPanel() {
+        const leftAside = document.getElementById('left-aside');
+        leftAside.style.display = leftAside.style.display === 'none' ? 'flex' : 'none';
+        alertMessage(`Tools Panel ${leftAside.style.display === 'none' ? 'hidden' : 'shown'}`, 1500);
+    }
+    
+    function toggleRightPanel() {
+        const rightAside = document.getElementById('right-aside');
+        rightAside.style.display = rightAside.style.display === 'none' ? 'flex' : 'none';
+        alertMessage(`Layers/Settings Panel ${rightAside.style.display === 'none' ? 'hidden' : 'shown'}`, 1500);
+    }
+
+    function showAbout() {
+        alertMessage("Drawing Studio", 3000);
+    }
+    // --- END STUBS ---
+
+    /**
+     * Resizes all canvas layers to fit the container size.
+     * This preserves the content by using a temporary canvas.
+     */
+    function resizeCanvas() {
+      if (container.clientWidth <= 0 || container.clientHeight <= 0) {
+          return;
+      }
+      
+      layers.forEach(layer => {
+        const temp = document.createElement("canvas");
+        temp.width = layer.canvas.width;
+        temp.height = layer.canvas.height;
+        temp.getContext("2d").drawImage(layer.canvas, 0, 0);
+
+        layer.canvas.width = container.clientWidth;
+        layer.canvas.height = container.clientHeight;
+        
+        layer.ctx.drawImage(temp, 0, 0);
+      });
+    }
+
+    /**
+     * Adds a new canvas layer to the drawing application.
+     */
+    function addLayer() {
+      const canvas = document.createElement("canvas");
+      canvas.width = container.clientWidth;
+      canvas.height = container.clientHeight;
+      const ctx = canvas.getContext("2d");
+      ctx.lineCap = "round";
+
+      const layer = { canvas, ctx };
+      container.appendChild(canvas);
+      layers.push(layer);
+      selectLayer(layers.length - 1);
+      updateLayersUI();
+      alertMessage(`Layer ${layers.length} added.`, 1500);
+    }
+
+    /**
+     * Removes the currently active layer.
+     */
+    function removeLayer() {
+      if (!activeLayer || layers.length === 1) {
+         alertMessage("Cannot remove layer: At least one layer must remain.", 2500);
+         return; 
+      }
+      
+      const indexToRemove = layers.indexOf(activeLayer);
+      const layerNumber = indexToRemove + 1;
+
+      container.removeChild(activeLayer.canvas);
+      
+      layers.splice(indexToRemove, 1);
+      
+      // Select the nearest layer (the one that took its place)
+      const newActiveIndex = Math.min(indexToRemove, layers.length - 1);
+      activeLayer = layers[newActiveIndex] || null;
+      
+      updateLayersUI();
+      alertMessage(`Layer ${layerNumber} removed.`, 1500);
+    }
+
+    /**
+     * Updates the layers list in the sidebar.
+     * Each item now has a unique ID for dynamic updates (like renaming after load).
+     */
+    function updateLayersUI() {
+      layersList.innerHTML = "";
+      layers.forEach((layer, i) => {
+        const div = document.createElement("div");
+        div.id = `layerItem${i}`; // Added ID
+        div.className = "layerItem" + (layer === activeLayer ? " active" : "");
+        div.textContent = `Layer ${i + 1}`;
+        div.onclick = () => selectLayer(i);
+        layersList.appendChild(div);
+      });
+    }
+
+    /**
+     * Sets the specified layer as the active drawing layer.
+     * @param {number} index - The index of the layer to activate.
+     */
+    function selectLayer(index) {
+      if (index < 0 || index >= layers.length) return;
+      activeLayer = layers[index];
+      // Ensure the active layer is visually on top (higher zIndex)
+      layers.forEach((layer, i) => {
+        // Set zIndex sequentially, with the active layer having the highest visual priority
+        layer.canvas.style.zIndex = i === index ? layers.length + 1 : i; 
+      });
+      updateLayersUI();
+    }
+
+    /**
+     * Sets the current drawing tool (pencil or eraser).
+     * @param {string} tool - The tool name.
+     */
+    function selectTool(tool) {
+      currentTool = tool;
+      // Update button visual state in the LEFT sidebar
+      pencilToolButton.classList.remove('active-tool');
+      eraserToolButton.classList.remove('active-tool');
+      if (tool === 'pencil') {
+          pencilToolButton.classList.add('active-tool');
+      } else if (tool === 'eraser') {
+          eraserToolButton.classList.add('active-tool');
+      }
+    }
+
+    /**
+     * Prompts the user to change the background color of the canvas container.
+     */
+    function changeBackground() {
+      // NOTE: Using prompt() for input gathering is retained, but alert() is replaced.
+      const newColor = prompt("Enter background color (e.g., #f0f8ff, 'lightgray', 'transparent'):", backgroundColor);
+      if (newColor !== null) {
+        backgroundColor = newColor;
+        container.style.background = backgroundColor;
+        alertMessage(`Background color set to ${newColor}.`, 2000);
+      }
+    }
+    
+    // --- Brush Palette Initialization ---
+    brushTypes.forEach(brush => {
+      const div = document.createElement("div");
+      div.className = "brush";
+      div.title = brush.name;
+
+      const icon = document.createElement("span");
+      icon.className = "brush-icon";
+      icon.textContent = brush.icon;
+
+      const name = document.createElement("span");
+      name.className = "brush-name";
+      name.textContent = brush.name;
+
+      div.appendChild(icon);
+      div.appendChild(name);
+
+      div.onclick = () => {
+        document.querySelectorAll(".brush").forEach(b => b.classList.remove("active"));
+        div.classList.add("active");
+        currentBrushType = brush;
+        selectTool('pencil'); // Reset to pencil when selecting a new brush
+      };
+      brushPaletteGrid.appendChild(div);
+    });
+    // Set the first brush as active by default
+    if (brushPaletteGrid.children.length > 0) {
+      brushPaletteGrid.children[0].classList.add("active");
+    }
+    // --- End Brush Palette Initialization ---
+
+    /**
+     * Initializes and draws the primary color swatches.
+     */
+    function initializeColorSwatches() {
+        const swatchesContainer = document.getElementById("primaryColorSwatches");
+        swatchesContainer.innerHTML = '';
+
+        primaryColors.forEach(color => {
+            const swatch = document.createElement("div");
+            swatch.className = "color-swatch";
+            swatch.style.backgroundColor = color;
+            swatch.title = color;
+
+            swatch.onclick = () => {
+                currentColor = color;
+                colorPicker.value = color; // Update the main circular color picker
+            };
+            swatchesContainer.appendChild(swatch);
+        });
+    }
+
+    /**
+     * Updates the current brush size and opacity based on slider values.
+     */
+    function updateBrushSettings() {
+        currentBrushSize = parseInt(brushSizeSlider.value);
+        currentBrushOpacity = parseInt(brushOpacitySlider.value) / 100;
+
+        brushSizeValueSpan.textContent = currentBrushSize;
+        brushOpacityValueSpan.textContent = `${Math.round(currentBrushOpacity * 100)}%`;
+    }
+
+
+    colorPicker.addEventListener("input", e => {
+      currentColor = e.target.value;
+    });
+
+    /**
+     * Starts the drawing process.
+     * @param {MouseEvent} e - The mouse event.
+     */
+    function startDraw(e) {
+      if (!activeLayer) return;
+      drawing = true;
+      lastX = e.offsetX;
+      lastY = e.offsetY;
+      
+      // Draw a single dot on mousedown for very quick clicks
+      drawPoint(e.offsetX, e.offsetY);
+    }
+    
+    function drawPoint(x, y) {
+      if (!activeLayer) return;
+      const ctx = activeLayer.ctx;
+      const radius = currentBrushSize / 2;
+      
+      ctx.save();
+      
+      ctx.globalCompositeOperation = currentTool === "eraser" ? "destination-out" : "source-over";
+      ctx.fillStyle = currentTool === "eraser" ? "rgba(0,0,0,1)" : currentColor;
+      ctx.globalAlpha = currentBrushOpacity;
+
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      
+      ctx.restore();
+    }
+
+
+    /**
+     * Handles the drawing movement.
+     * @param {MouseEvent} e - The mouse event.
+     */
+    function draw(e) {
+      if (!drawing || !activeLayer) return;
+      const ctx = activeLayer.ctx;
+
+      // Configure for eraser or pencil
+      if (currentTool === "eraser") {
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.strokeStyle = "rgba(0,0,0,1)"; 
+      } else {
+        ctx.globalCompositeOperation = "source-over";
+        ctx.strokeStyle = currentColor;
+      }
+      
+      ctx.globalAlpha = currentBrushOpacity;
+      ctx.lineWidth = currentBrushSize;
+      
+      ctx.beginPath();
+      ctx.moveTo(lastX, lastY);
+      ctx.lineTo(e.offsetX, e.offsetY);
+      ctx.stroke();
+      
+      [lastX, lastY] = [e.offsetX, e.offsetY];
+    }
+
+    /**
+     * Stops the drawing process.
+     */
+    function stopDraw() {
+      drawing = false;
+    }
+
+    // --- Event Listeners for Interaction ---
+    window.addEventListener("resize", resizeCanvas);
+    container.addEventListener("mousedown", startDraw);
+    container.addEventListener("mousemove", draw);
+    container.addEventListener("mouseup", stopDraw);
+    container.addEventListener("mouseleave", stopDraw);
+    
+    // --- Initial Setup ---
+    window.onload = () => {
+        addLayer(); // Initialize the first layer
+        selectTool('pencil'); // Activate the pencil tool visually
+        updateBrushSettings(); // Set initial slider values
+        initializeColorSwatches(); // Initialize the color swatches
+        initializeFileLoader(); // Initialize file loading functionality
+        resizeCanvas();
+    }
+  </script>
+</body>
+</html>
